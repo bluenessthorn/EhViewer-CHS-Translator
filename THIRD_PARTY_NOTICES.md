@@ -21,6 +21,13 @@
 
 ## 机器学习模型与 SDK
 
+### PP-OCRv6_manga（当前内置 OCR 模型）
+
+- 用途：日/中/英漫画文字检测与识别（竖排、描边字）；模型内置在 `app/src/main/assets/ppocr/`（det 1.8MB、rec 21.3MB、字典 76KB）。
+- 模型来源：https://huggingface.co/Kellenok/PP-OCRv6_manga （v0.3）
+- 基础模型：PaddleOCR PP-OCRv6 tiny det / small rec（https://github.com/PaddlePaddle/PaddleOCR）
+- 许可：Apache-2.0
+
 ### manga-ocr（manga-ocr-2025-onnx 模型）
 
 - 用途：日文漫画文字（含竖排）本地 OCR；模型文件由应用在运行时按需下载，不随源码仓库打包。

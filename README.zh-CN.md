@@ -23,10 +23,16 @@
 
 - **页面自动翻译**：页面解码后，自动识别气泡、旁白、内心独白、页脚等文字块，后台调用 API 翻译并替换回页面；每页结果独立缓存。
 - **自带接口配置**：支持任意 OpenAI 兼容 `/chat/completions` 接口。API 地址、Key、模型名、目标语言、提示词都可以在应用里设置；地址漏写 `https://` 或误写成 `域名.v1` 会自动修正。
-- **多 OCR 引擎**：内置 ML Kit 日文、中文、韩文、拉丁模型（源语言可选 `ja` / `zh` / `ko` / `en`）；另外可下载约 141MB 的 [manga-ocr](https://huggingface.co/l0wgear/manga-ocr-2025-onnx) ONNX 模型，在手机本地专门识别竖排日文。模型在应用内下载（优先 `hf-mirror.com`，失败回退 `huggingface.co`），用 ONNX Runtime 本地推理。
-- **竖排原文 → 竖排译文**：通过文字行框方向、合并块宽高比，以及日文方形多列气泡的额外提示判断是否竖排；竖排译文按列从右往左排版，不再压成一条很短的横排。
-- **按局部背景色逐像素擦字**：先找出与背景差异明显的原文字笔画像素（并外扩 1 像素处理抗锯齿），每个像素用周围一圈非文字背景像素的平均色覆盖；每个字所在区域颜色可以不同，渐变、彩色气泡、网点都能较好保留；译文直接画在透明背景上，不垫整块矩形色块。
-- **整页统一基准字号**：译文默认按页面宽度使用统一字号（1080 宽约 36px），放不下时才逐块缩小，避免中文字号跟着英文行高忽大忽小。
+- **多 OCR 引擎**：安装包内置 **PP-OCRv6_manga**（约 23MB，日语 / 中文 / 英文通用，对竖排与描边字体较准），无需下载；另可选系统 ML Kit（日 / 中 / 韩 / 拉丁识别器）。
+- **原文语言下拉**：设置里可选「自动检测 / 日语 / 英语 / 中文」，只列出当前模型支持的语言。
+- **竖排原文 → 竖排译文**：通过文字行框方向、合并块宽高比，以及日文方形多列气泡的额外提示判断是否竖排；竖排译文按列从右往左排版。阅读器菜单有「译文方向：自动（点按切换）」按钮（自动 → 横排 → 竖排）。
+- **竖排原文 → 竖排译文**、**白字黑外框统一字体**：全漫译文统一为白字 + 黑描边（先描边后填字，描边宽约字号×0.12）；设置里仍保留「字体样式」按钮（当前固定统一）。
+- **按局部背景色逐像素擦字**：找出与背景差异明显的原文字笔画像素，用局部背景平均色填充并做扩散柔化；不垫整块矩形、不留硬边。
+- **字号贴合原文**：字号从 8 往上试，取能放进原文字框的最大值（上限受页宽和原文字号约束），短句不会只占一小块。
+- **跨页上下文与名词表**：每页请求带上一页末尾原文；整本维护一份人名/术语表（存应用私有目录，开头几页密集更新、之后每 6 页更新一次，连续多次核对按多数票合并），保证角色名字一致。
+- **口语化提示词**：日/英语口语、俚语、性词汇按说话人语气自然翻译；断句/结巴（`N-NO!`、`Y-YEAH`）保留迟疑感；日本人名保持原样。
+- **拟声词跳过**：日文里字号很大的纯假名短块（如「ザワッ」）判为 SFX，不送翻译、保留原图，避免被译成怪句。
+- **可疑译文重试**：首遍结果为空的、与原文相同、仍是纯拉丁、或明显过短的块，带前后文再请求一次。
 - **原文 / 译文一键切换**：阅读器菜单勾选「显示原文」立即显示原图，取消勾选立即切回缓存译图；来回切换不重新 OCR、不重新调用 API。
 - **已是中文自动跳过**：目标语言为中文时，OCR 结果若全是汉字且没有日文假名，判定本页已经是中文，保持原图、不调用 API，并写 `.skip` 标记。
 - **手动控制**：「翻译本页（强制重翻）」「自动翻译页面」开关；「翻译进度…」显示已缓存 X / N 页和最近一次错误，可一键预翻译未缓存页。
@@ -52,7 +58,7 @@
 
 - Android 6.0+（minSdk 23；compileSdk 35，targetSdk 30），推荐 arm64 设备
 - 从源码构建需要 JDK 21、Android SDK platform 35、build-tools 35.0.0、CMake 3.22.1、NDK 28.2.13676358
-- 可选的日漫 OCR 模型约 141MB，需要相应存储空间，首次下载约 141MB 流量
+- OCR 模型（PP-OCRv6_manga，约 23MB）已打进安装包，无需额外下载
 - 一个 OpenAI 兼容 API 的地址、Key 和模型名
 
 ## 安装与首次配置
@@ -63,9 +69,9 @@
    - API 地址：填服务商的 **Base URL**（通常以 `/v1` 结尾），例如 `https://api.deepseek.com/v1`；程序会自动在末尾拼 `/chat/completions`。详细规则见下一节。
    - API Key：一行完整密钥（如 `sk-...`），不要粘贴 cookie 或带换行
    - 模型名：与服务商控制台完全一致，如 `deepseek-chat`
-   - OCR 源语言：日漫 `ja`、英文 `en`、中文 `zh`、韩文 `ko`
+   - 原文语言：下拉选择「自动检测 / 日语 / 英语 / 中文」（当前模型 PP-OCRv6_manga 支持日文、中文、英文）
    - 目标语言：默认 `简体中文`，可自行修改
-   - 日漫建议点「下载日漫 OCR 模型（约 141MB）」，等状态变为已就绪后保存
+   - OCR 引擎：默认 `ppocr`（内置 PP-OCRv6_manga，无需下载）
 4. 正常翻页即可自动翻译；点「翻译本页」可强制重翻当前页。
 5. 想提前翻完整本：菜单 →「预翻译整本（后台）…」。
 6. 想对照原文：菜单勾选「显示原文」，取消勾选切回译文。
@@ -112,27 +118,32 @@
 
 点击阅读界面屏幕上方中间三分之一区域呼出菜单：
 
-1. **漫画翻译设置…**：API 配置、OCR 源语言、目标语言、提示词、自动翻译开关、日漫 OCR 模型下载、清空译图缓存。
+1. **漫画翻译设置…**：API 配置、原文语言下拉、OCR 引擎、目标语言、提示词、自动翻译开关、清空译图缓存。
 2. **翻译本页（强制重翻）**：删除当前页缓存并重新识别、重新调用 API；即使自动翻译关闭也可用。
 3. **显示原文（勾选=原文，不勾=译文）**：当前页及之后页面在原文与缓存译文之间切换。
-4. **自动翻译页面（翻页后自动识别）**：全局自动翻译开关。
-5. **翻译进度…**：显示已缓存 X / N 页、提供「预翻译未缓存页」，并显示最近一次错误。
-6. **译图缓存管理…**：按画廊查看页数/大小，可单删画廊缓存或清空全部。
-7. **预翻译整本（后台）…**：整本排队翻译并弹出进度窗口。
+4. **译文方向：自动（点按切换）**：自动 → 横排 → 竖排。
+5. **字体样式**：当前全漫统一「白字黑边」。
+6. **自动翻译页面（翻页后自动识别）**：全局自动翻译开关。
+7. **翻译进度…**：显示已缓存 X / N 页、提供「预翻译未缓存页」，并显示最近一次错误。
+8. **译图缓存管理…**：按画廊查看页数/大小，可单删画廊缓存或清空全部。
+9. **预翻译整本（后台）…**：整本排队翻译并弹出进度窗口。
 
 ## 工作原理
 
 1. 画廊 Provider 解码页面图片后交给 `TranslationManager`；
-2. ML Kit 检测文字行/列并按邻近关系合并成文本块（气泡、旁白、页脚都能处理）；
-3. 日文且已下载 manga-ocr 模型时，按合并后的文字区域裁图交给 manga-ocr（ViT 编码器 + BERT 解码器，ONNX Runtime Android）本地重识别；
-4. 目标语言为中文且 OCR 结果为汉字、无假名时，判定本页已是中文，写 `.skip` 并保持原图；
-5. 所有文字块原文打包成 JSON 数组，一次请求发给配置的 OpenAI 兼容 API，要求返回等长 JSON 字符串数组；
-6. 绘制译文：
-   - 用局部背景平均色擦除原文字笔画像素；
-   - 横排块按宽度自动换行；
-   - 竖排块按列从右到左排版；
-   - 整页统一基准字号，放不下才缩小；
-7. 译图保存为 `files/translation_cache/<hash>.jpg`，并写 `<hash>.meta` 记录画廊标识/名称/页 key；跳过页写 `<hash>.skip`。再次打开时直接命中缓存。
+2. OCR：默认 **PP-OCRv6_manga**（PP-OCRv6 tiny det + small rec 的漫画微调版，内置 23MB）识别文字行；也可选系统 ML Kit；
+3. `clusterBlocks` 按「同 TextBlock 必合；跨块要 X/Y 重叠 ≥50% 且间隙 ≤margin」合并成文本块；
+4. 过滤：大号纯假名拟声词跳过（`isSfxLike`）、过短/噪声/超大空框丢弃、英文源丢弃非拉丁行；
+5. 目标语言为中文且 OCR 结果是汉字无假名（源语言不是 ja）时，判定本页已是中文，写 `.skip` 保持原图；
+6. 所有文字块原文打包成 JSON 数组，连同**上一页末尾原文**和**整本名词表**一起发给配置的 OpenAI 兼容 API，要求返回等长 JSON 字符串数组；
+7. 可疑译文（空/未翻/过短等）带前后文重试；
+8. 绘制译文：
+   - `eraseGlyphPixels` 局部背景平均色擦除原字笔画 + 8 轮扩散柔化（不垫整块、无整框羽化）；
+   - 字号从 8 往上试，取能放进原文字框的最大值；
+   - 统一白字 + 黑描边（先描边后填字）；
+   - 横排 `StaticLayout`、竖排按列从右往左；
+9. 译图保存为 `files/translation_cache/<hash>.jpg`（`<hash>.meta` 记录画廊/页 key）；跳过页写 `.skip`。
+   名词表保存为 `files/translation_glossary/<gid>.json`。再次打开直接命中缓存。
 
 ## 从源码构建
 
@@ -156,10 +167,12 @@ Linux/macOS 使用 `./gradlew app:assembleDebug`。首次构建需联网下载 G
 新增文件：
 
 - `app/src/main/java/com/hippo/ehviewer/translation/TranslationConfig.java`：SharedPreferences 配置、API 地址归一化、缓存目录/清空
-- `app/src/main/java/com/hippo/ehviewer/translation/TranslationManager.java`：OCR、文字块合并、中文跳过、API 请求、像素级擦字、横/竖排译文、缓存与错误记录
-- `app/src/main/java/com/hippo/ehviewer/translation/MangaOcrEngine.java`：manga-ocr ONNX 本地推理与模型下载
+- `app/src/main/java/com/hippo/ehviewer/translation/TranslationManager.java`：OCR 调度、聚类、拟声过滤、提示词、名词表、重试、擦字绘制、缓存
+- `app/src/main/java/com/hippo/ehviewer/translation/PaddleOcrEngine.java`：PP-OCRv6_manga ONNX 检测+识别（det/rec/dict 内置于 `assets/ppocr/`）
+- `app/src/main/java/com/hippo/ehviewer/translation/MangaOcrEngine.java`：旧 manga-ocr 引擎（仅 ML Kit 引擎 + 日文源时使用）
 - `app/src/main/java/com/hippo/ehviewer/translation/TranslationSettingsDialog.java`：翻译设置对话框
-- `docs/TRANSLATION.md`：开发实现与实测记录
+- `app/src/main/assets/ppocr/`：PP-OCRv6_manga 模型（det 1.8MB / rec 21.3MB / dict 76KB）
+- `docs/TRANSLATION.md`：实现说明与实测记录
 - `docs/screenshots/`：README 使用的截图
 
 修改文件：
@@ -181,13 +194,13 @@ Linux/macOS 使用 `./gradlew app:assembleDebug`。首次构建需联网下载 G
 
 ## 已知限制
 
-- OCR：ML Kit 对极小、旋转、低对比或艺术字可能漏检；manga-ocr 只面向日文漫画文字。最小文字框阈值已降到 8px，但仍有漏框可能。
-- 擦字是基于像素对比的近似处理：背景非常复杂或原字与背景对比度低时，可能残留笔画痕迹或轻微误擦；没有做深度学习图像修复。
-- 竖排判断为启发式规则（行框方向、块宽高比、日文方形多块合并提示），特殊混排版式可能判错。
-- 译文逐块翻译，没有跨页上下文/术语表；质量取决于模型与提示词。
+- OCR：PP-OCRv6_manga 对彩色描边拟声字、极小字仍可能认错；系统 ML Kit 对竖排日文较弱。最小文字框阈值 8px，仍有漏框可能。
+- 擦字是像素级启发式处理：背景非常复杂时可能残留笔画痕迹或轻微色块；没有做深度学习图像修复。
+- 竖排判断为启发式规则（行框方向、块宽高比、日文方形多块合并提示），特殊混排版式可能判错；同一气泡多列偶发合并/重复。
+- 名词表依赖模型输出与更新节奏（前 3 页每页、之后每 6 页），跨页上下文只有「上一页末尾 + 名词表」。
 - 自动语种判断只实现了“目标为中文时跳过已是中文的页面”，源语言仍需手动选择。
-- 缓存 key 包含源/目标语言、模型、提示词和版本；修改这些配置会产生新缓存条目，旧缓存可在缓存管理中清理。
-- manga-ocr 模型约 141MB，首次加载与单页多气泡识别在手机 CPU 上需要数秒到数十秒。
+- 缓存 key 包含源/目标语言、模型、提示词、方向、样式、OCR 引擎和版本；修改这些配置会产生新缓存条目，旧缓存可在缓存管理中清理。
+- 旧 manga-ocr 模型（约 141MB，已不再用）可能残留在 `files/manga_ocr/`，可手动删除。
 - 提供的 APK 使用 debug 签名（包名 `com.xjs.ehviewer.debug`）；正式发布请配置自己的 release 签名。
 - 部分在线图源存在防盗链/访问限制时仍可能加载失败，与翻译无关。
 
@@ -195,7 +208,9 @@ Linux/macOS 使用 `./gradlew app:assembleDebug`。首次构建需联网下载 G
 
 - 本项目基于 [xiaojieonly/Ehviewer_CN_SXJ](https://github.com/xiaojieonly/Ehviewer_CN_SXJ)（GPLv3）修改，整体按 **GNU GPL v3** 发布，详见 [LICENSE](LICENSE)。
 - 上游 EhViewer 原作者 Hippo Seven 及 Ehviewer_CN_SXJ 维护者。
-- 日漫 OCR 模型：[l0wgear/manga-ocr-2025-onnx](https://huggingface.co/l0wgear/manga-ocr-2025-onnx)（来自 [kha-white/manga-ocr](https://github.com/kha-white/manga-ocr)）；ONNX 推理实现参考 [xujunjiex/StarFlow](https://github.com/xujunjiex/StarFlow)（LGPL-3.0）。
+- 日漫 OCR 模型（当前内置）：[Kellenok/PP-OCRv6_manga](https://huggingface.co/Kellenok/PP-OCRv6_manga) v0.3（Apache-2.0，基于 PaddleOCR PP-OCRv6 tiny det + small rec 的漫画微调）。
+- 旧日漫 OCR 模型（可选）：[l0wgear/manga-ocr-2025-onnx](https://huggingface.co/l0wgear/manga-ocr-2025-onnx)（来自 [kha-white/manga-ocr](https://github.com/kha-white/manga-ocr)）；ONNX 推理实现参考 [xujunjiex/StarFlow](https://github.com/xujunjiex/StarFlow)（LGPL-3.0）。
+- 文字识别：Google ML Kit Text Recognition v2；ONNX 推理：Microsoft ONNX Runtime；OCR 模型基于 PaddleOCR（Apache-2.0）。
 - 文本识别：Google ML Kit Text Recognition v2；ONNX 推理：Microsoft ONNX Runtime。
 - 项目不内置 API Key，由使用者自行配置 OpenAI 兼容 API。
 - 第三方组件与声明：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)；贡献指南：[CONTRIBUTING.md](CONTRIBUTING.md)；更新日志：[CHANGELOG.md](CHANGELOG.md)。

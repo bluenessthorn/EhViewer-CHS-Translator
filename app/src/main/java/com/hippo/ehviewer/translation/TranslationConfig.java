@@ -19,7 +19,20 @@ public final class TranslationConfig {
     public String model;
     public String targetLang;
     public String sourceLang;
+    public String outputDirection;
+    public String textStyle;
+    public String ocrEngine;
+    public String visionBaseUrl;
+    public String visionApiKey;
+    public String visionModel;
     public String prompt;
+
+    public static final String DIRECTION_AUTO = "auto";
+    public static final String DIRECTION_HORIZONTAL = "horizontal";
+    public static final String DIRECTION_VERTICAL = "vertical";
+
+    public static final String ENGINE_MLKIT = "mlkit";
+    public static final String ENGINE_PPOCR = "ppocr";
 
     private TranslationConfig() {
     }
@@ -34,6 +47,12 @@ public final class TranslationConfig {
         cfg.model = sp.getString("model", "deepseek-chat").trim();
         cfg.targetLang = sp.getString("target_lang", "简体中文").trim();
         cfg.sourceLang = sp.getString("source_lang", "ja").trim();
+        cfg.outputDirection = normalizeOutputDirection(sp.getString("output_direction", DIRECTION_AUTO));
+        cfg.textStyle = STYLE_WHITE_BLACK;
+        cfg.ocrEngine = normalizeOcrEngine(sp.getString("ocr_engine", ENGINE_MLKIT));
+        cfg.visionBaseUrl = normalizeBaseUrl(sp.getString("vision_base_url", ""));
+        cfg.visionApiKey = sp.getString("vision_api_key", "").trim();
+        cfg.visionModel = sp.getString("vision_model", "").trim();
         cfg.prompt = sp.getString("prompt", "").trim();
         return cfg;
     }
@@ -48,8 +67,103 @@ public final class TranslationConfig {
                 .putString("model", cfg.model == null || cfg.model.trim().isEmpty() ? "deepseek-chat" : cfg.model.trim())
                 .putString("target_lang", cfg.targetLang == null || cfg.targetLang.trim().isEmpty() ? "简体中文" : cfg.targetLang.trim())
                 .putString("source_lang", cfg.sourceLang == null || cfg.sourceLang.trim().isEmpty() ? "ja" : cfg.sourceLang.trim())
+                .putString("output_direction", normalizeOutputDirection(cfg.outputDirection))
+                .putString("text_style", normalizeTextStyle(cfg.textStyle))
+                .putString("ocr_engine", normalizeOcrEngine(cfg.ocrEngine))
+                .putString("vision_base_url", cfg.visionBaseUrl == null ? "" : cfg.visionBaseUrl.trim())
+                .putString("vision_api_key", cfg.visionApiKey == null ? "" : cfg.visionApiKey.trim())
+                .putString("vision_model", cfg.visionModel == null ? "" : cfg.visionModel.trim())
                 .putString("prompt", cfg.prompt == null ? "" : cfg.prompt.trim())
                 .apply();
+    }
+
+    /** OCR engine choice: "mlkit" (default) or "ppocr" (PaddleOCR ONNX models). */
+    public static String normalizeOcrEngine(String raw) {
+        if (raw == null) {
+            return ENGINE_MLKIT;
+        }
+        String v = raw.trim().toLowerCase();
+        if (v.equals("ppocr") || v.equals("paddle") || v.equals("paddleocr") || v.contains("pp-ocr")) {
+            return ENGINE_PPOCR;
+        }
+        return ENGINE_MLKIT;
+    }
+
+    public static String ocrEngineLabel(String engine) {
+        return ENGINE_PPOCR.equals(normalizeOcrEngine(engine)) ? "PP-OCR（小模型，果冻字/艺术字更准）" : "ML Kit（默认）";
+    }
+
+    /**
+     * Normalize the translated-text layout direction setting to one of
+     * auto / horizontal / vertical. Accepts English and Chinese spellings.
+     */
+    public static String normalizeOutputDirection(String raw) {
+        if (raw == null) {
+            return DIRECTION_AUTO;
+        }
+        String v = raw.trim().toLowerCase();
+        if (v.isEmpty() || v.equals("auto") || v.contains("自动")) {
+            return DIRECTION_AUTO;
+        }
+        if (v.equals("horizontal") || v.equals("h") || v.contains("横")) {
+            return DIRECTION_HORIZONTAL;
+        }
+        if (v.equals("vertical") || v.equals("v") || v.contains("竖") || v.contains("縱") || v.contains("纵")) {
+            return DIRECTION_VERTICAL;
+        }
+        return DIRECTION_AUTO;
+    }
+
+    /** Cycle auto -> horizontal -> vertical -> auto for the quick toggle button. */
+    public static String nextOutputDirection(String current) {
+        String v = normalizeOutputDirection(current);
+        if (DIRECTION_AUTO.equals(v)) {
+            return DIRECTION_HORIZONTAL;
+        }
+        if (DIRECTION_HORIZONTAL.equals(v)) {
+            return DIRECTION_VERTICAL;
+        }
+        return DIRECTION_AUTO;
+    }
+
+    public static final String STYLE_AUTO = "auto";
+    public static final String STYLE_WHITE_BLACK = "white_black";
+    public static final String STYLE_BLACK_WHITE = "black_white";
+    public static final String STYLE_WHITE = "white";
+    public static final String STYLE_BLACK = "black";
+
+    public static String normalizeTextStyle(String raw) {
+        // 整部漫画的译文样式统一为「黑外框 + 白字主体」。
+        return STYLE_WHITE_BLACK;
+    }
+
+    public static String nextTextStyle(String current) {
+        String v = normalizeTextStyle(current);
+        if (STYLE_AUTO.equals(v)) return STYLE_WHITE_BLACK;
+        if (STYLE_WHITE_BLACK.equals(v)) return STYLE_BLACK_WHITE;
+        if (STYLE_BLACK_WHITE.equals(v)) return STYLE_WHITE;
+        if (STYLE_WHITE.equals(v)) return STYLE_BLACK;
+        return STYLE_AUTO;
+    }
+
+    public static String textStyleLabel(String style) {
+        String v = normalizeTextStyle(style);
+        if (STYLE_WHITE_BLACK.equals(v)) return "白字黑边";
+        if (STYLE_BLACK_WHITE.equals(v)) return "黑字白边";
+        if (STYLE_WHITE.equals(v)) return "纯白";
+        if (STYLE_BLACK.equals(v)) return "纯黑";
+        return "白字黑边（全漫统一）";
+    }
+
+    public static String outputDirectionLabel(String direction) {
+        String v = normalizeOutputDirection(direction);
+        if (DIRECTION_HORIZONTAL.equals(v)) {
+            return "横排";
+        }
+        if (DIRECTION_VERTICAL.equals(v)) {
+            return "竖排";
+        }
+        return "自动（跟随原文方向）";
     }
 
     /**

@@ -49,6 +49,28 @@
             android:text="翻译本页（强制重翻）"
             android:textColor="?android:attr/textColorPrimary" />
 
+        <TextView
+            android:id="@+id/translation_direction_toggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="8dp"
+            android:text="译文方向：自动（点按切换）"
+            android:textColor="?android:attr/textColorPrimary" />
+
+        <TextView
+            android:id="@+id/translation_style_toggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="8dp"
+            android:text="字体样式：自动（点按切换）"
+            android:textColor="?android:attr/textColorPrimary" />
+
         <CheckBox
             android:id="@+id/show_original_toggle"
             android:layout_width="match_parent"

@@ -1501,6 +1501,57 @@ public class GalleryActivity extends EhActivity implements SeekBar.OnSeekBarChan
             if (translateCurrent != null) {
                 translateCurrent.setOnClickListener(v -> translateCurrentPage());
             }
+            android.widget.TextView directionToggle = mView.findViewById(R.id.translation_direction_toggle);
+            if (directionToggle != null) {
+                final android.widget.TextView directionView = directionToggle;
+                final com.hippo.ehviewer.translation.TranslationConfig dcfg =
+                        com.hippo.ehviewer.translation.TranslationConfig.load(context);
+                directionView.setText("译文方向：" + com.hippo.ehviewer.translation.TranslationConfig
+                        .outputDirectionLabel(dcfg.outputDirection) + "（点按切换）");
+                directionView.setOnClickListener(v -> {
+                    com.hippo.ehviewer.translation.TranslationConfig c =
+                            com.hippo.ehviewer.translation.TranslationConfig.load(context);
+                    c.outputDirection = com.hippo.ehviewer.translation.TranslationConfig
+                            .nextOutputDirection(c.outputDirection);
+                    com.hippo.ehviewer.translation.TranslationConfig.save(context, c);
+                    String label = com.hippo.ehviewer.translation.TranslationConfig
+                            .outputDirectionLabel(c.outputDirection);
+                    directionView.setText("译文方向：" + label + "（点按切换）");
+                    android.widget.Toast.makeText(context,
+                            "译文方向已切换为：" + label + "（当前页重新翻译后生效）",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                    if (mGalleryProvider != null && mCurrentIndex >= 0) {
+                        // The cache key contains the direction, so re-decoding the
+                        // current page with the new direction starts a fresh
+                        // translation (and keeps the old cache for other directions).
+                        mGalleryProvider.refreshPage(mCurrentIndex);
+                    }
+                });
+            }
+            android.widget.TextView styleToggle = mView.findViewById(R.id.translation_style_toggle);
+            if (styleToggle != null) {
+                final android.widget.TextView styleView = styleToggle;
+                final com.hippo.ehviewer.translation.TranslationConfig scfg =
+                        com.hippo.ehviewer.translation.TranslationConfig.load(context);
+                styleView.setText("字体样式：" + com.hippo.ehviewer.translation.TranslationConfig
+                        .textStyleLabel(scfg.textStyle) + "（点按切换）");
+                styleView.setOnClickListener(v -> {
+                    com.hippo.ehviewer.translation.TranslationConfig c =
+                            com.hippo.ehviewer.translation.TranslationConfig.load(context);
+                    c.textStyle = com.hippo.ehviewer.translation.TranslationConfig
+                            .nextTextStyle(c.textStyle);
+                    com.hippo.ehviewer.translation.TranslationConfig.save(context, c);
+                    String label = com.hippo.ehviewer.translation.TranslationConfig
+                            .textStyleLabel(c.textStyle);
+                    styleView.setText("字体样式：" + label + "（点按切换）");
+                    android.widget.Toast.makeText(context,
+                            "字体样式已切换为：" + label + "（当前页重新翻译后生效）",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                    if (mGalleryProvider != null && mCurrentIndex >= 0) {
+                        mGalleryProvider.refreshPage(mCurrentIndex);
+                    }
+                });
+            }
             android.widget.CheckBox showOriginalToggle = mView.findViewById(R.id.show_original_toggle);
             if (showOriginalToggle != null) {
                 final com.hippo.ehviewer.translation.TranslationConfig scfg =
