@@ -148,8 +148,8 @@
 ## 从源码构建
 
 ```powershell
-git clone <本仓库地址> EhViewer-Translator
-cd EhViewer-Translator
+git clone <本仓库地址> EhViewer-CHS-Translator
+cd EhViewer-CHS-Translator
 
 # 创建 local.properties，sdk.dir 指向本机 Android SDK；
 # 该文件已被 .gitignore 忽略，不要提交

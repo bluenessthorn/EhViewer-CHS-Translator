@@ -145,8 +145,8 @@ Tap the upper-middle third of the reading page:
 ## Build from source
 
 ```powershell
-git clone <this-repository-url> EhViewer-Translator
-cd EhViewer-Translator
+git clone <this-repository-url> EhViewer-CHS-Translator
+cd EhViewer-CHS-Translator
 
 # Create local.properties with sdk.dir pointing to your Android SDK
 # local.properties is git-ignored and must not be committed.
